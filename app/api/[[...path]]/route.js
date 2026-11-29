@@ -3,7 +3,7 @@ import { MongoClient } from 'mongodb'
 import { v4 as uuidv4 } from 'uuid'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-import { LlmChat, UserMessage } from 'emergentintegrations'
+import Anthropic from '@anthropic-ai/sdk'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 // ResqAI-Map backend — Node.js API layer (Next.js route handlers)
 // Feeds: Open-Meteo (no key), NOAA weather.gov (no key), OpenWeatherMap (key optional)
 // Routing: OSRM public server + ResqAI hazard filter
-// LLM: Gemini 2.5 Flash via Emergent key (fallback Claude Sonnet)
+// LLM: Claude via the official Anthropic SDK (ANTHROPIC_API_KEY)
 // ---------------------------------------------------------------------------
 
 const UA = 'ResqAI-Map/1.0 (emergency-response-platform; contact: ops@resqai.local)'
@@ -313,22 +313,24 @@ function parseJsonLoose(text) {
   return null
 }
 
+const LLM_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'
+let anthropicClient = null
+const getAnthropic = () => (anthropicClient ||= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }))
+
 async function askLLM(system, user, { wantJson = true } = {}) {
-  if (!process.env.EMERGENT_LLM_KEY) throw new Error('LLM key not configured')
-  const chain = [['gemini', 'gemini-2.5-flash'], ['anthropic', 'claude-sonnet-4-6']]
-  let lastErr
-  for (const [provider, model] of chain) {
-    try {
-      const chat = new LlmChat(process.env.EMERGENT_LLM_KEY, uuidv4(), system).withModel(provider, model)
-      const reply = await chat.sendMessage(new UserMessage({ text: user }))
-      const text = typeof reply === 'string' ? reply : (reply?.content || reply?.text || JSON.stringify(reply))
-      if (!wantJson) return { text, model: `${provider}/${model}` }
-      const data = parseJsonLoose(text)
-      if (!data) throw new Error('Model returned non-JSON output')
-      return { data, model: `${provider}/${model}` }
-    } catch (e) { lastErr = e; console.error(`[LLM ${provider}/${model}]`, e?.message || e) }
-  }
-  throw lastErr || new Error('LLM unavailable')
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error('LLM key not configured')
+  const reply = await getAnthropic().messages.create({
+    model: LLM_MODEL,
+    max_tokens: 2048,
+    system,
+    messages: [{ role: 'user', content: user }],
+  })
+  const text = (reply.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n')
+  const model = `anthropic/${reply.model || LLM_MODEL}`
+  if (!wantJson) return { text, model }
+  const data = parseJsonLoose(text)
+  if (!data) throw new Error('Model returned non-JSON output')
+  return { data, model }
 }
 
 const COMMANDER_SYSTEM = 'You are an elite tactical emergency commander with 20 years of field experience in floods, cyclones, heatwaves and urban search & rescue. You write hyper-simple, concrete, localized instructions. You never invent official orders or phone numbers. You output ONLY valid JSON — no markdown, no commentary.'
@@ -548,7 +550,7 @@ async function handle(request, ctx, method) {
   const seg = path.split('/').filter(Boolean)
 
   // ---- health
-  if (method === 'GET' && (path === '' || path === 'health')) return json({ ok: true, service: 'ResqAI-Map API', time: new Date().toISOString(), feeds: ['open-meteo', 'noaa-weather.gov', process.env.OPENWEATHER_API_KEY ? 'openweathermap' : 'openweathermap (no key)'], llm: process.env.EMERGENT_LLM_KEY ? 'gemini-2.5-flash via emergent' : 'not configured' })
+  if (method === 'GET' && (path === '' || path === 'health')) return json({ ok: true, service: 'ResqAI-Map API', time: new Date().toISOString(), feeds: ['open-meteo', 'noaa-weather.gov', process.env.OPENWEATHER_API_KEY ? 'openweathermap' : 'openweathermap (no key)'], llm: process.env.ANTHROPIC_API_KEY ? `anthropic/${LLM_MODEL}` : 'not configured' })
 
   // ---- auth
   if (seg[0] === 'auth') {
@@ -609,7 +611,7 @@ async function handle(request, ctx, method) {
 
   // ---- AI
   if (seg[0] === 'ai') {
-    if (!process.env.EMERGENT_LLM_KEY) throw err('LLM key not configured', 503)
+    if (!process.env.ANTHROPIC_API_KEY) throw err('LLM key not configured', 503)
     if (method === 'POST' && seg[1] === 'plan') return json(await aiPlan(body))
     if (method === 'POST' && seg[1] === 'household') return json(await aiHousehold(body))
     if (method === 'POST' && seg[1] === 'translate') return json(await aiTranslate(body))
