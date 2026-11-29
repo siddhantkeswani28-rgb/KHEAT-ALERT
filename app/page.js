@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, createContext, useContext } from 'react'
 import {
   Flame, Waves, Zap, Sun, Activity, Moon, SunMedium,
   MapPin, ShieldAlert, Clock, Database, Printer, Send,
@@ -65,17 +65,17 @@ const HAZARDS = [
 ]
 
 const VILLAGES = [
-  { id: 'nagpur',      name: 'Nagpur',     mr: '\u0928\u093e\u0917\u092a\u0942\u0930',   hi: '\u0928\u093e\u0917\u092a\u0941\u0930',   x: 55, y: 28, pop: 2400000, vuln: 0.35, risks: { fire: 22, flood: 41, lightning: 68, heatwave: 79, earthquake: 12 } },
-  { id: 'amravati',    name: 'Amravati',   mr: '\u0905\u092e\u0930\u093e\u0935\u0924\u0940', hi: '\u0905\u092e\u0930\u093e\u0935\u0924\u0940', x: 32, y: 25, pop: 647000, vuln: 0.55, risks: { fire: 34, flood: 28, lightning: 72, heatwave: 88, earthquake: 10 } },
-  { id: 'wardha',      name: 'Wardha',     mr: '\u0935\u0930\u094d\u0927\u093e',       hi: '\u0935\u0930\u094d\u0927\u093e',   x: 48, y: 34, pop: 306000, vuln: 0.62, risks: { fire: 41, flood: 55, lightning: 64, heatwave: 82, earthquake: 8 } },
-  { id: 'yavatmal',    name: 'Yavatmal',   mr: '\u092f\u0935\u0924\u092e\u093e\u0933',   hi: '\u092f\u0935\u0924\u092e\u093e\u0932', x: 40, y: 40, pop: 116000, vuln: 0.71, risks: { fire: 55, flood: 32, lightning: 75, heatwave: 91, earthquake: 6 } },
-  { id: 'akola',       name: 'Akola',      mr: '\u0905\u0915\u094b\u0932\u093e',       hi: '\u0905\u0915\u094b\u0932\u093e',   x: 25, y: 27, pop: 425000, vuln: 0.58, risks: { fire: 38, flood: 22, lightning: 66, heatwave: 89, earthquake: 9 } },
-  { id: 'chandrapur',  name: 'Chandrapur', mr: '\u091a\u0902\u0926\u094d\u0930\u092a\u0942\u0930', hi: '\u091a\u0902\u0926\u094d\u0930\u092a\u0941\u0930', x: 62, y: 42, pop: 321000, vuln: 0.68, risks: { fire: 61, flood: 78, lightning: 58, heatwave: 84, earthquake: 11 } },
-  { id: 'gadchiroli',  name: 'Gadchiroli', mr: '\u0917\u0921\u091a\u093f\u0930\u094b\u0932\u0940', hi: '\u0917\u0921\u091a\u093f\u0930\u094b\u0932\u0940', x: 72, y: 45, pop: 42000, vuln: 0.82, risks: { fire: 72, flood: 88, lightning: 61, heatwave: 76, earthquake: 14 } },
-  { id: 'bhandara',    name: 'Bhandara',   mr: '\u092d\u0902\u0921\u093e\u0930\u093e',   hi: '\u092d\u0902\u0921\u093e\u0930\u093e', x: 66, y: 26, pop: 91000, vuln: 0.51, risks: { fire: 28, flood: 82, lightning: 71, heatwave: 74, earthquake: 10 } },
-  { id: 'gondia',      name: 'Gondia',     mr: '\u0917\u094b\u0902\u0926\u093f\u092f\u093e', hi: '\u0917\u094b\u0902\u0926\u093f\u092f\u093e', x: 78, y: 22, pop: 132000, vuln: 0.49, risks: { fire: 26, flood: 74, lightning: 69, heatwave: 72, earthquake: 9 } },
-  { id: 'washim',      name: 'Washim',     mr: '\u0935\u093e\u0936\u093f\u092e',       hi: '\u0935\u093e\u0936\u093f\u092e',   x: 22, y: 34, pop: 63000, vuln: 0.66, risks: { fire: 45, flood: 26, lightning: 63, heatwave: 87, earthquake: 7 } },
-  { id: 'buldhana',    name: 'Buldhana',   mr: '\u092c\u0941\u0932\u0922\u093e\u0923\u093e', hi: '\u092c\u0941\u0932\u0922\u093e\u0923\u093e', x: 15, y: 22, pop: 67000, vuln: 0.60, risks: { fire: 32, flood: 24, lightning: 60, heatwave: 86, earthquake: 8 } },
+  { id: 'nagpur',      name: 'Nagpur', lat: 21.146, lon: 79.088,     mr: '\u0928\u093e\u0917\u092a\u0942\u0930',   hi: '\u0928\u093e\u0917\u092a\u0941\u0930',   x: 55, y: 28, pop: 2400000, vuln: 0.35, risks: { fire: 22, flood: 41, lightning: 68, heatwave: 79, earthquake: 12 } },
+  { id: 'amravati',    name: 'Amravati', lat: 20.937, lon: 77.779,   mr: '\u0905\u092e\u0930\u093e\u0935\u0924\u0940', hi: '\u0905\u092e\u0930\u093e\u0935\u0924\u0940', x: 32, y: 25, pop: 647000, vuln: 0.55, risks: { fire: 34, flood: 28, lightning: 72, heatwave: 88, earthquake: 10 } },
+  { id: 'wardha',      name: 'Wardha', lat: 20.745, lon: 78.602,     mr: '\u0935\u0930\u094d\u0927\u093e',       hi: '\u0935\u0930\u094d\u0927\u093e',   x: 48, y: 34, pop: 306000, vuln: 0.62, risks: { fire: 41, flood: 55, lightning: 64, heatwave: 82, earthquake: 8 } },
+  { id: 'yavatmal',    name: 'Yavatmal', lat: 20.389, lon: 78.13,   mr: '\u092f\u0935\u0924\u092e\u093e\u0933',   hi: '\u092f\u0935\u0924\u092e\u093e\u0932', x: 40, y: 40, pop: 116000, vuln: 0.71, risks: { fire: 55, flood: 32, lightning: 75, heatwave: 91, earthquake: 6 } },
+  { id: 'akola',       name: 'Akola', lat: 20.706, lon: 77.002,      mr: '\u0905\u0915\u094b\u0932\u093e',       hi: '\u0905\u0915\u094b\u0932\u093e',   x: 25, y: 27, pop: 425000, vuln: 0.58, risks: { fire: 38, flood: 22, lightning: 66, heatwave: 89, earthquake: 9 } },
+  { id: 'chandrapur',  name: 'Chandrapur', lat: 19.961, lon: 79.296, mr: '\u091a\u0902\u0926\u094d\u0930\u092a\u0942\u0930', hi: '\u091a\u0902\u0926\u094d\u0930\u092a\u0941\u0930', x: 62, y: 42, pop: 321000, vuln: 0.68, risks: { fire: 61, flood: 78, lightning: 58, heatwave: 84, earthquake: 11 } },
+  { id: 'gadchiroli',  name: 'Gadchiroli', lat: 20.184, lon: 80.003, mr: '\u0917\u0921\u091a\u093f\u0930\u094b\u0932\u0940', hi: '\u0917\u0921\u091a\u093f\u0930\u094b\u0932\u0940', x: 72, y: 45, pop: 42000, vuln: 0.82, risks: { fire: 72, flood: 88, lightning: 61, heatwave: 76, earthquake: 14 } },
+  { id: 'bhandara',    name: 'Bhandara', lat: 21.167, lon: 79.65,   mr: '\u092d\u0902\u0921\u093e\u0930\u093e',   hi: '\u092d\u0902\u0921\u093e\u0930\u093e', x: 66, y: 26, pop: 91000, vuln: 0.51, risks: { fire: 28, flood: 82, lightning: 71, heatwave: 74, earthquake: 10 } },
+  { id: 'gondia',      name: 'Gondia', lat: 21.46, lon: 80.192,     mr: '\u0917\u094b\u0902\u0926\u093f\u092f\u093e', hi: '\u0917\u094b\u0902\u0926\u093f\u092f\u093e', x: 78, y: 22, pop: 132000, vuln: 0.49, risks: { fire: 26, flood: 74, lightning: 69, heatwave: 72, earthquake: 9 } },
+  { id: 'washim',      name: 'Washim', lat: 20.111, lon: 77.133,     mr: '\u0935\u093e\u0936\u093f\u092e',       hi: '\u0935\u093e\u0936\u093f\u092e',   x: 22, y: 34, pop: 63000, vuln: 0.66, risks: { fire: 45, flood: 26, lightning: 63, heatwave: 87, earthquake: 7 } },
+  { id: 'buldhana',    name: 'Buldhana', lat: 20.531, lon: 76.184,   mr: '\u092c\u0941\u0932\u0922\u093e\u0923\u093e', hi: '\u092c\u0941\u0932\u0922\u093e\u0923\u093e', x: 15, y: 22, pop: 67000, vuln: 0.60, risks: { fire: 32, flood: 24, lightning: 60, heatwave: 86, earthquake: 8 } },
 ]
 
 const ALERTS_SEED = [
@@ -95,13 +95,51 @@ const SHELTERS = [
 ]
 
 const DATA_SOURCES = [
-  { name:'NASA FIRMS (VIIRS active fires)', url:'https://firms.modaps.eosdis.nasa.gov/', hazard:'fire',  freq:'3h',       updated:'12 min ago', limit:'Cloud cover can mask detections; small fires < ~375 m may be missed.' },
-  { name:'Open-Meteo forecast (temp/humidity/wind/rain/CAPE)', url:'https://open-meteo.com/', hazard:'weather', freq:'3h',   updated:'8 min ago',  limit:'~11 km grid; local microclimates not resolved.' },
-  { name:'Open-Meteo Flood API (river discharge)', url:'https://open-meteo.com/en/docs/flood-api', hazard:'flood', freq:'3h', updated:'8 min ago',  limit:'GloFAS-based; small tributaries under-represented.' },
-  { name:'USGS Earthquake GeoJSON feed', url:'https://earthquake.usgs.gov/earthquakes/feed/', hazard:'earthquake', freq:'3h', updated:'21 min ago', limit:'M >= 2.5 for India region; earthquakes cannot be predicted.' },
-  { name:'OpenStreetMap Overpass (hospitals/schools/shelters)', url:'https://overpass-api.de/', hazard:'infra', freq:'weekly', updated:'2 days ago', limit:'Volunteer-mapped; coverage gaps in remote tehsils.' },
-  { name:'IMD Nagpur (official warnings)', url:'https://mausam.imd.gov.in/nagpur/', hazard:'weather', freq:'realtime', updated:'34 min ago', limit:'Authoritative source; always defer to IMD text.' },
+  { name:'NASA FIRMS (VIIRS active fires)', url:'https://firms.modaps.eosdis.nasa.gov/', hazard:'fire',  freq:'3h',       updated:'optional key', limit:'Cloud cover can mask detections; small fires < ~375 m may be missed.' },
+  { name:'Open-Meteo forecast (temp/humidity/wind/rain/CAPE)', url:'https://open-meteo.com/', hazard:'weather', freq:'15 min',   updated:'live',  limit:'~11 km grid; local microclimates not resolved.' },
+  { name:'Open-Meteo Flood API (river discharge)', url:'https://open-meteo.com/en/docs/flood-api', hazard:'flood', freq:'15 min', updated:'live',  limit:'GloFAS-based; small tributaries under-represented.' },
+  { name:'USGS Earthquake GeoJSON feed', url:'https://earthquake.usgs.gov/earthquakes/feed/', hazard:'earthquake', freq:'15 min', updated:'live', limit:'M >= 2.5 for India region; earthquakes cannot be predicted.' },
+  { name:'OpenStreetMap Overpass (hospitals/schools/shelters)', url:'https://overpass-api.de/', hazard:'infra', freq:'weekly', updated:'planned', limit:'Volunteer-mapped; coverage gaps in remote tehsils.' },
+  { name:'IMD Nagpur (official warnings)', url:'https://mausam.imd.gov.in/nagpur/', hazard:'weather', freq:'realtime', updated:'link', limit:'Authoritative source; always defer to IMD text.' },
 ]
+
+/* ============== LIVE DATA ============== */
+// Demo scores above are the fallback; /api/live/batch replaces them with
+// live scores from Open-Meteo, the Open-Meteo Flood API, USGS and (optionally) NASA FIRMS.
+const LiveCtx = createContext({ villages: VILLAGES, live: false, updatedAt: null })
+const useLive = () => useContext(LiveCtx)
+
+function useLiveVillages() {
+  const [state, setState] = useState({ villages: VILLAGES, live: false, updatedAt: null, loading: true })
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      try {
+        const res = await fetch('/api/live/batch', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ points: VILLAGES.map(v => ({ id: v.id, lat: v.lat, lon: v.lon })) }),
+        })
+        if (!res.ok) throw new Error('live data unavailable')
+        const data = await res.json()
+        const byId = Object.fromEntries((data.points || []).map(p => [p.id, p]))
+        const villages = VILLAGES.map(v => byId[v.id] ? { ...v, risks: { ...v.risks, ...byId[v.id].risks }, factors: byId[v.id].factors, live: true } : v)
+        if (alive) setState({ villages, live: true, updatedAt: data.updatedAt, sources: data.sources, loading: false })
+      } catch {
+        if (alive) setState(s => ({ ...s, loading: false }))
+      }
+    }
+    load()
+    const id = setInterval(load, 15 * 60 * 1000)
+    return () => { alive = false; clearInterval(id) }
+  }, [])
+  return state
+}
+
+const ago = (iso) => {
+  if (!iso) return 'demo data'
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  return m < 1 ? 'just now' : `${m} min ago`
+}
 
 const riskColor = (v) => v >= 70 ? 'risk-red' : v >= 50 ? 'risk-orange' : v >= 30 ? 'risk-yellow' : 'risk-green'
 const riskLabel = (v) => v >= 70 ? 'High' : v >= 50 ? 'Elevated' : v >= 30 ? 'Moderate' : 'Low'
@@ -292,6 +330,7 @@ function CycloneHero() {
 }
 
 function VidarbhaMap({ hazard, onSelect, selected, t }) {
+  const { villages } = useLive()
   const hz = HAZARDS.find(h => h.id === hazard)
   return (
     <div className="relative w-full aspect-[16/10] rounded-3xl overflow-hidden glass map-container">
@@ -313,7 +352,7 @@ function VidarbhaMap({ hazard, onSelect, selected, t }) {
         <path className="dash-flow" d="M8,30 Q30,35 55,28 T90,32" stroke="url(#riverGrad)" strokeWidth="0.6" fill="none"/>
         <path className="dash-flow" d="M20,45 Q40,42 62,44 T85,46" stroke="url(#riverGrad)" strokeWidth="0.5" fill="none"/>
         {hazard === 'flood' && <path d="M2,15 Q30,10 55,28" stroke="#ef4444" strokeWidth="0.5" strokeDasharray="1.5 1" fill="none" opacity="0.8"/>}
-        {VILLAGES.map(v => {
+        {villages.map(v => {
           const risk = v.risks[hazard]
           const r = 1 + risk / 25
           const isSel = selected?.id === v.id
@@ -358,7 +397,8 @@ function HazardToggle({ current, onChange, t }) {
 }
 
 function TopThreatCard({ hazard, t }) {
-  const top = [...VILLAGES].sort((a,b) => b.risks[hazard] - a.risks[hazard])[0]
+  const { villages, live, updatedAt } = useLive()
+  const top = [...villages].sort((a,b) => b.risks[hazard] - a.risks[hazard])[0]
   const hz = HAZARDS.find(h => h.id === hazard); const Icon = hz.icon
   const score = top.risks[hazard]
   return (
@@ -372,7 +412,7 @@ function TopThreatCard({ hazard, t }) {
           </div>
           <div>
             <CardTitle className="text-2xl">{t.hazards[hazard]} — {top.name}</CardTitle>
-            <div className="text-xs text-muted-foreground mt-0.5">{t.updated}: 8 min ago · {t.source}: IMD + Open-Meteo</div>
+            <div className="text-xs text-muted-foreground mt-0.5">{t.updated}: {ago(updatedAt)} · {t.source}: {live ? 'Open-Meteo + USGS' : 'demo data'}</div>
           </div>
         </div>
       </CardHeader>
@@ -381,7 +421,7 @@ function TopThreatCard({ hazard, t }) {
           <div className="text-6xl font-bold neon-text">{score}</div>
           <div className="pb-2">
             <Badge className={`${riskColor(score)} text-white border-0`}>{riskLabel(score)}</Badge>
-            <div className="text-xs text-muted-foreground mt-1">{t.confidence}: 78%</div>
+            <div className="text-xs text-muted-foreground mt-1">{t.confidence}: {live ? 'live data' : 'demo data'}</div>
           </div>
         </div>
         <Progress value={score} className="h-2"/>
@@ -400,7 +440,8 @@ function VillageDetail({ v, hazard, t, onAskAI }) {
     heatwave: ['Max temp 46°C forecast','Night min > 30°C','No cloud cover 3 days'],
     earthquake: ['M4.2 event 48 km E','Historical exposure moderate','Soil type sandy alluvium'],
   }
-  const factors = factorsMap[hazard]
+  const { live, updatedAt } = useLive()
+  const factors = v.factors?.[hazard] || factorsMap[hazard]
   const score = v.risks[hazard]
   return (
     <Card className="card-3d">
@@ -429,8 +470,8 @@ function VillageDetail({ v, hazard, t, onAskAI }) {
           </ul>
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="glass rounded-xl p-2"><div className="text-xs text-muted-foreground">{t.confidence}</div><div className="font-bold text-lg">78%</div></div>
-          <div className="glass rounded-xl p-2"><div className="text-xs text-muted-foreground">{t.updated}</div><div className="font-semibold text-sm">8 min</div></div>
+          <div className="glass rounded-xl p-2"><div className="text-xs text-muted-foreground">{t.confidence}</div><div className="font-bold text-lg">{v.live ? 'Live' : 'Demo'}</div></div>
+          <div className="glass rounded-xl p-2"><div className="text-xs text-muted-foreground">{t.updated}</div><div className="font-semibold text-sm">{live ? ago(updatedAt) : 'demo'}</div></div>
           <div className="glass rounded-xl p-2"><div className="text-xs text-muted-foreground">Pop.</div><div className="font-semibold text-sm">{(v.pop/1000).toFixed(0)}k</div></div>
         </div>
         <div className="flex flex-wrap gap-2 pt-2">
@@ -476,7 +517,8 @@ function AlertsList({ lang }) {
 }
 
 function RescuePlanner({ t }) {
-  const cutoff = [...VILLAGES]
+  const { villages } = useLive()
+  const cutoff = [...villages]
     .filter(v => v.risks.flood >= 55)
     .map(v => ({ ...v, priority: Math.round((v.pop/1000) * v.vuln * (100 - v.risks.flood + 40) / 10) }))
     .sort((a,b) => b.priority - a.priority)
@@ -573,13 +615,17 @@ function App() {
   const [dark, setDark] = useState(true)
   const [hazard, setHazard] = useState('flood')
   const [tab, setTab] = useState('home')
-  const [selected, setSelected] = useState(VILLAGES[6])
+  const liveState = useLiveVillages()
+  const [selectedId, setSelectedId] = useState(VILLAGES[6].id)
+  const selected = liveState.villages.find(v => v.id === selectedId) || liveState.villages[0]
+  const setSelected = (v) => setSelectedId(v.id)
   const [aiOpen, setAiOpen] = useState(false)
 
   useEffect(() => { document.documentElement.classList.toggle('dark', dark) }, [dark])
   const t = I18N[lang]
 
   return (
+    <LiveCtx.Provider value={liveState}>
     <div className="min-h-screen mesh-bg relative">
       <nav className="sticky top-0 z-50 glass border-b border-border/50">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
@@ -626,8 +672,8 @@ function App() {
               {[
                 { icon: MapPin,   label: t.villagesCovered, value: '11',    sub: 'Vidarbha districts' },
                 { icon: Layers,   label: t.hazardsTracked,  value: '5',     sub: 'Fire · Flood · Storm' },
-                { icon: Radio,    label: t.liveNow,         value: '12',    sub: 'active alerts' },
-                { icon: Activity, label: t.modelStatus,     value: 'Seed',  sub: 'model not yet connected' },
+                { icon: Radio,    label: t.liveNow,         value: String(liveState.villages.filter(v => Math.max(...Object.values(v.risks)) >= 70).length), sub: 'districts at high risk' },
+                { icon: Activity, label: t.modelStatus,     value: liveState.live ? 'Live' : liveState.loading ? '…' : 'Demo', sub: liveState.live ? 'open data feeds connected' : 'showing demo scores' },
               ].map((s,i) => {
                 const Icon = s.icon
                 return (
@@ -645,7 +691,7 @@ function App() {
             </div>
             <div className="flex items-center justify-between flex-wrap gap-3">
               <HazardToggle current={hazard} onChange={setHazard} t={t}/>
-              <div className="text-xs text-muted-foreground flex items-center gap-1.5"><Clock className="w-3 h-3"/>{t.updated} 8 min ago</div>
+              <div className="text-xs text-muted-foreground flex items-center gap-1.5"><Clock className="w-3 h-3"/>{t.updated} {ago(liveState.updatedAt)}{liveState.live ? ' · live' : ''}</div>
             </div>
             <div className="grid lg:grid-cols-3 gap-5">
               <div className="lg:col-span-2"><VidarbhaMap hazard={hazard} onSelect={setSelected} selected={selected} t={t}/></div>
@@ -693,7 +739,7 @@ function App() {
           <TabsContent value="village" className="space-y-4 mt-6">
             <Card className="card-3d">
               <CardContent className="p-4 flex flex-wrap gap-2">
-                {VILLAGES.map(v => (
+                {liveState.villages.map(v => (
                   <button key={v.id} onClick={() => setSelected(v)} className={`px-3 py-1.5 rounded-xl text-sm transition ${selected?.id===v.id ? 'bg-primary text-primary-foreground' : 'glass hover:scale-105'}`}>
                     {lang==='hi' ? v.hi : lang==='mr' ? v.mr : v.name}
                   </button>
@@ -712,7 +758,7 @@ function App() {
                       <div key={h.id} className="space-y-1">
                         <div className="flex justify-between text-sm">
                           <span className="flex items-center gap-2"><Icon className="w-4 h-4" style={{color:h.color}}/>{t.hazards[h.id]}</span>
-                          <span className="font-semibold">{r} · <span className="text-xs text-muted-foreground">78% conf.</span></span>
+                          <span className="font-semibold">{r} · <span className="text-xs text-muted-foreground">{selected?.live ? 'live' : 'demo'}</span></span>
                         </div>
                         <div className="h-2 rounded-full bg-muted overflow-hidden">
                           <div className={`h-full ${riskColor(r)} transition-all`} style={{width:`${r}%`}}/>
@@ -764,6 +810,7 @@ function App() {
 
       <AIAssistant open={aiOpen} onClose={() => setAiOpen(false)} lang={lang} village={selected} hazard={hazard} t={t}/>
     </div>
+    </LiveCtx.Provider>
   )
 }
 

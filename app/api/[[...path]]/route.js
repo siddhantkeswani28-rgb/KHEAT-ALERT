@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import Anthropic from '@anthropic-ai/sdk'
+import { liveHazards } from '@/lib/live-hazards'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -333,6 +334,22 @@ async function askLLM(system, user, { wantJson = true } = {}) {
   return { data, model }
 }
 
+const validLatLon = (lat, lon) => lat != null && lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+
+const LANG_NAMES = { en: 'English', hi: 'Hindi', mr: 'Marathi' }
+const ASSISTANT_SYSTEM = `You are the KhetAlert assistant, helping farmers and local officials in Vidarbha, Maharashtra understand multi-hazard risk (heatwave, flood, lightning, fire, earthquake).
+Rules: give short, practical, specific safety advice; explain risk scores plainly; never invent official orders, warnings or phone numbers; tell people to follow IMD and NDMA guidance and call 112 in an emergency; say clearly that earthquakes cannot be predicted. Reply in plain text, no markdown headings.`
+
+async function aiChat(body) {
+  const question = String(body.question || '').trim().slice(0, 2000)
+  if (!question) throw err('question is required')
+  const language = LANG_NAMES[body.language] || String(body.language || 'English').slice(0, 40)
+  const ctx = body.hazard ? JSON.stringify(body.hazard).slice(0, 2000) : 'none'
+  const user = `Reply in ${language}.\nCurrent hazard context: ${ctx}\n\nQuestion: ${question}`
+  const { text, model } = await askLLM(ASSISTANT_SYSTEM, user, { wantJson: false })
+  return { answer: text.trim(), model }
+}
+
 const COMMANDER_SYSTEM = 'You are an elite tactical emergency commander with 20 years of field experience in floods, cyclones, heatwaves and urban search & rescue. You write hyper-simple, concrete, localized instructions. You never invent official orders or phone numbers. You output ONLY valid JSON — no markdown, no commentary.'
 
 async function aiPlan(body) {
@@ -545,12 +562,38 @@ async function handle(request, ctx, method) {
   const url = new URL(request.url)
   const qp = Object.fromEntries(url.searchParams.entries())
   const body = method === 'GET' || method === 'DELETE' ? {} : await request.json().catch(() => ({}))
-  await ensureSeed()
-  const d = await db()
   const seg = path.split('/').filter(Boolean)
 
+  // ---- live hazard scores (no database needed)
+  if (seg[0] === 'live') {
+    if (method === 'GET' && seg.length === 1) {
+      const lat = num(qp.lat), lon = num(qp.lon)
+      if (!validLatLon(lat, lon)) throw err('Valid lat and lon query params are required')
+      const r = await liveHazards([{ id: 'point', lat, lon }])
+      return json({ ...r.points[0], updatedAt: r.updatedAt, sources: r.sources })
+    }
+    if (method === 'POST' && seg[1] === 'batch') {
+      const points = (Array.isArray(body.points) ? body.points : [])
+        .slice(0, 25)
+        .map((p, i) => ({ id: String(p.id ?? i).slice(0, 40), lat: num(p.lat), lon: num(p.lon) }))
+        .filter((p) => validLatLon(p.lat, p.lon))
+      if (!points.length) throw err('Body must include points: [{ id, lat, lon }] (max 25)')
+      return json(await liveHazards(points))
+    }
+    throw err('Not found', 404)
+  }
+
+  // ---- AI chat for the assistant panel (no database needed)
+  if (seg[0] === 'ai' && seg.length === 1 && method === 'POST') {
+    if (!process.env.ANTHROPIC_API_KEY) throw err('AI assistant is not configured (set ANTHROPIC_API_KEY)', 503)
+    return json(await aiChat(body))
+  }
+
+  await ensureSeed()
+  const d = await db()
+
   // ---- health
-  if (method === 'GET' && (path === '' || path === 'health')) return json({ ok: true, service: 'ResqAI-Map API', time: new Date().toISOString(), feeds: ['open-meteo', 'noaa-weather.gov', process.env.OPENWEATHER_API_KEY ? 'openweathermap' : 'openweathermap (no key)'], llm: process.env.ANTHROPIC_API_KEY ? `anthropic/${LLM_MODEL}` : 'not configured' })
+  if (method === 'GET' && (path === '' || path === 'health')) return json({ ok: true, service: 'KhetAlert API', time: new Date().toISOString(), feeds: ['open-meteo', 'noaa-weather.gov', process.env.OPENWEATHER_API_KEY ? 'openweathermap' : 'openweathermap (no key)'], llm: process.env.ANTHROPIC_API_KEY ? `anthropic/${LLM_MODEL}` : 'not configured' })
 
   // ---- auth
   if (seg[0] === 'auth') {
